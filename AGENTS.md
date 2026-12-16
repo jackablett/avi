@@ -1,4 +1,4 @@
-# Fix avi GitHub Actions Failures & Clean v1.0.0 Re-Init Engineering Standards
+# Upgrade avi README Screenshots with Live Annotation & Drawing Mode Engineering Standards
 
 ## Next.js App Router SSR & Layered Services (architecture)
 
