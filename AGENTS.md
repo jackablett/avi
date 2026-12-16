@@ -1,4 +1,4 @@
-# Hyper-Realistic macOS README Screenshots for avi Engineering Standards
+# Fix avi Tauri State, AI Engine Timeout & Windows Performance Engineering Standards
 
 ## Next.js App Router SSR & Layered Services (architecture)
 
