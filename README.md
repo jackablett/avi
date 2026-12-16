@@ -10,7 +10,7 @@ A lightweight desktop AI companion that follows your cursor, talks naturally, dr
 
 Created by **Jack Ablett**.
 
-[Download Latest Release](https://github.com/jackablett/avi./releases)
+[Download Latest Release](https://github.com/jackablett/avi/releases)
 
 </div>
 
@@ -53,7 +53,7 @@ Customize theme matching, accent color, default workspace, cursor companion beha
 
 ### Download an Installer
 
-Grab the latest release from the [Releases page](https://github.com/jackablett/avi./releases). Automated release builds are published for all supported platforms:
+Grab the latest release from the [Releases page](https://github.com/jackablett/avi/releases). Automated release builds are published for all supported platforms:
 
 | Platform              | Architecture | Artifacts             |
 | --------------------- | ------------ | --------------------- |
@@ -73,7 +73,7 @@ xattr -cr /Applications/avi.app
 Make sure you have **Node.js 22+** and **Rust** installed, then run:
 
 ```bash
-git clone https://github.com/jackablett/avi..git avi
+git clone https://github.com/jackablett/avi.git avi
 cd avi
 npm install
 npm run tauri dev
