@@ -1,0 +1,267 @@
+@import 'tailwindcss';
+
+@font-face {
+    font-family: 'Doto';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../assets/fonts/doto.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Martian Mono';
+    font-style: normal;
+    font-weight: 100 800;
+    font-display: swap;
+    src: url('../assets/fonts/martian-mono.woff2') format('woff2');
+}
+
+.font-display {
+    font-family:
+        'Doto',
+        -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        system-ui,
+        sans-serif;
+}
+
+.font-pixel {
+    font-family: 'Martian Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+:root,
+[data-theme='light'] {
+    color-scheme: light;
+    --avi-bg: rgba(248, 248, 250, 0.72);
+    --avi-content-bg: #ffffff;
+    --avi-toolbar-bg: transparent;
+    --avi-surface: #ffffff;
+    --avi-surface-solid: #ffffff;
+    --avi-popover-bg: rgba(255, 255, 255, 0.78);
+    --avi-surface-elevated: #f6f6f8;
+    --avi-surface-hover: rgba(17, 17, 20, 0.05);
+    --avi-border: rgba(17, 17, 20, 0.09);
+    --avi-border-strong: rgba(17, 17, 20, 0.16);
+    --avi-text: #111114;
+    --avi-text-secondary: #52525b;
+    --avi-text-muted: #8a8a93;
+    --avi-accent: AccentColor;
+    --avi-accent-strong: AccentColor;
+    --avi-accent-fg: AccentColorText;
+    --avi-accent-soft: color-mix(in srgb, var(--avi-accent) 11%, transparent);
+    --avi-accent-glow: color-mix(in srgb, var(--avi-accent) 22%, transparent);
+    --avi-success: #16a34a;
+    --avi-warning: #c93400;
+    --avi-danger: #cf222e;
+    --avi-code-bg: #f4f4f6;
+    --avi-elevation: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --avi-shadow: 0 10px 28px -8px rgba(17, 17, 20, 0.16), 0 0 0 1px rgba(17, 17, 20, 0.08);
+    --avi-card-bg: rgba(255, 255, 255, 0.88);
+    --avi-card-border: rgba(0, 0, 0, 0.09);
+    --avi-card-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+    --avi-bg: transparent;
+    --avi-content-bg: rgba(16, 16, 19, 0.86);
+    --avi-toolbar-bg: transparent;
+    --avi-surface: #18181c;
+    --avi-surface-solid: #18181c;
+    --avi-popover-bg: rgba(24, 24, 28, 0.72);
+    --avi-surface-elevated: rgba(255, 255, 255, 0.04);
+    --avi-surface-hover: rgba(255, 255, 255, 0.07);
+    --avi-border: rgba(255, 255, 255, 0.09);
+    --avi-border-strong: rgba(255, 255, 255, 0.17);
+    --avi-text: #f5f5f7;
+    --avi-text-secondary: #a1a1aa;
+    --avi-text-muted: #71717a;
+    --avi-accent: AccentColor;
+    --avi-accent-strong: AccentColor;
+    --avi-accent-fg: AccentColorText;
+    --avi-accent-soft: color-mix(in srgb, var(--avi-accent) 14%, transparent);
+    --avi-accent-glow: color-mix(in srgb, var(--avi-accent) 26%, transparent);
+    --avi-success: #30d158;
+    --avi-warning: #ff9f0a;
+    --avi-danger: #e5484d;
+    --avi-code-bg: rgba(255, 255, 255, 0.045);
+    --avi-elevation: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    --avi-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    --avi-card-bg: rgba(30, 30, 34, 0.86);
+    --avi-card-border: rgba(255, 255, 255, 0.13);
+    --avi-card-shadow:
+        0 22px 48px -12px rgba(0, 0, 0, 0.56), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: var(--avi-text);
+    overflow: hidden;
+    user-select: none;
+}
+
+html.transparent-window,
+html.transparent-window body,
+html.transparent-window #root {
+    background: transparent !important;
+}
+
+html.opaque-window,
+html.opaque-window body,
+html.opaque-window #root {
+    background: var(--avi-bg);
+}
+
+.selectable {
+    user-select: text;
+}
+
+.avi-popover {
+    background: var(--avi-popover-bg);
+    backdrop-filter: blur(14px) saturate(145%);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    border: 1px solid var(--avi-card-border);
+    box-shadow: var(--avi-card-shadow);
+    will-change: transform, opacity;
+    transform: translateZ(0);
+}
+
+.avi-card {
+    background: var(--avi-card-bg);
+    backdrop-filter: blur(14px) saturate(145%);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    border: 1px solid var(--avi-card-border);
+    box-shadow: var(--avi-card-shadow);
+    will-change: transform, opacity;
+    transform: translateZ(0);
+}
+
+input,
+select,
+button,
+textarea {
+    font-family: inherit;
+}
+
+:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--avi-accent-soft);
+}
+
+textarea:focus-visible {
+    box-shadow: none;
+}
+
+.avi-scroll {
+    scrollbar-width: thin;
+}
+
+.avi-prose {
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--avi-text);
+    word-break: break-word;
+}
+
+.avi-prose p {
+    margin: 0 0 0.7em 0;
+}
+
+.avi-prose p:last-child {
+    margin-bottom: 0;
+}
+
+.avi-prose ul,
+.avi-prose ol {
+    margin: 0.45em 0 0.7em 1.25em;
+    padding: 0;
+}
+
+.avi-prose li {
+    margin: 0.22em 0;
+}
+
+.avi-prose h1,
+.avi-prose h2,
+.avi-prose h3 {
+    margin: 0.9em 0 0.35em 0;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+
+.avi-prose h1 {
+    font-size: 1.14em;
+}
+
+.avi-prose h2 {
+    font-size: 1.05em;
+}
+
+.avi-prose code {
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    background: var(--avi-code-bg);
+    padding: 0.14em 0.38em;
+    border-radius: 5px;
+    border: 1px solid var(--avi-border);
+}
+
+.avi-prose pre {
+    margin: 0.7em 0;
+    background: var(--avi-code-bg);
+    border: 1px solid var(--avi-border);
+    border-radius: 9px;
+    overflow-x: auto;
+}
+
+.avi-prose pre code {
+    display: block;
+    background: transparent;
+    border: none;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.avi-prose a {
+    color: var(--avi-accent);
+    text-decoration: none;
+}
+
+.avi-prose a:hover {
+    text-decoration: underline;
+}
+
+.avi-prose blockquote {
+    margin: 0.6em 0;
+    padding-left: 12px;
+    border-left: 2px solid var(--avi-border-strong);
+    color: var(--avi-text-secondary);
+}
+
+.avi-prose table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0.65em 0;
+    font-size: 12.5px;
+}
+
+.avi-prose th,
+.avi-prose td {
+    border: 1px solid var(--avi-border);
+    padding: 6px 10px;
+    text-align: left;
+}

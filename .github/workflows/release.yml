@@ -1,0 +1,137 @@
+name: Release
+
+on:
+    push:
+        tags:
+            - 'v*'
+
+permissions:
+    contents: write
+
+jobs:
+    verify:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+            - run: npm run format:check
+            - run: npm run lint
+            - run: npm test
+            - run: npm run build
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt
+            - name: Check Rust formatting
+              working-directory: desktop
+              run: cargo fmt --check
+
+    release:
+        needs: verify
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: macos-15
+                      args: '--target aarch64-apple-darwin'
+                      rust_target: aarch64-apple-darwin
+                    - platform: macos-15-intel
+                      args: '--target x86_64-apple-darwin'
+                      rust_target: x86_64-apple-darwin
+                    - platform: ubuntu-24.04
+                      args: ''
+                      rust_target: x86_64-unknown-linux-gnu
+                    - platform: windows-latest
+                      args: ''
+                      rust_target: x86_64-pc-windows-msvc
+        runs-on: ${{ matrix.platform }}
+        env:
+            CARGO_INCREMENTAL: 0
+            CARGO_NET_RETRY: 10
+        steps:
+            - uses: actions/checkout@v4
+              if: matrix.platform != 'windows-latest'
+            - name: Checkout repository cleanly on Windows
+              if: matrix.platform == 'windows-latest'
+              shell: pwsh
+              working-directory: ${{ runner.temp }}
+              run: |
+                  if (Test-Path avi) { Remove-Item -Recurse -Force avi }
+                  git init avi
+                  git -C avi fetch --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${{ github.sha }}"
+                  git -C avi checkout FETCH_HEAD
+            - uses: actions/setup-node@v4
+              if: matrix.platform != 'windows-latest'
+              with:
+                  node-version: 22
+                  cache: npm
+            - uses: actions/setup-node@v4
+              if: matrix.platform == 'windows-latest'
+              with:
+                  node-version: 22
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ matrix.rust_target }}
+            - uses: Swatinem/rust-cache@v2
+              if: matrix.platform != 'windows-latest'
+              with:
+                  workspaces: desktop
+            - name: Install Linux system dependencies
+              if: matrix.platform == 'ubuntu-24.04'
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev libasound2-dev
+            - name: Install frontend dependencies
+              working-directory: ${{ matrix.platform == 'windows-latest' && format('{0}/avi', runner.temp) || '.' }}
+              run: npm ci
+            - name: Build and upload Tauri release bundles
+              if: matrix.platform != 'windows-latest'
+              uses: tauri-apps/tauri-action@v0
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  AVI_RELEASE_REPO: ${{ github.repository }}
+              with:
+                  projectPath: desktop
+                  tagName: v__VERSION__
+                  releaseName: 'avi. v__VERSION__'
+                  releaseBody: 'Automated desktop installers for macOS (Apple Silicon and Intel), Windows, and Linux. On macOS, if Chrome or Safari quarantines the download before Apple notarization is configured, drag `avi.app` to Applications and run `xattr -cr /Applications/avi.app`.'
+                  releaseDraft: false
+                  prerelease: false
+                  args: ${{ matrix.args }}
+            - name: Verify macOS bundle signature
+              if: runner.os == 'macOS'
+              run: codesign --verify --deep --strict --verbose=4 desktop/target/${{ matrix.rust_target }}/release/bundle/macos/*.app
+            - name: Build Windows installers cleanly
+              if: matrix.platform == 'windows-latest'
+              working-directory: ${{ runner.temp }}/avi
+              env:
+                  AVI_RELEASE_REPO: ${{ github.repository }}
+              run: npm run tauri build
+            - name: Upload Windows installers to GitHub Release
+              if: matrix.platform == 'windows-latest'
+              shell: pwsh
+              working-directory: ${{ runner.temp }}/avi
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  $tag = "${{ github.ref_name }}"
+                  gh release view $tag --repo "${{ github.repository }}" 2>$null
+                  if ($LASTEXITCODE -ne 0) {
+                    gh release create $tag --repo "${{ github.repository }}" --title "avi. $tag" --notes "Automated desktop installers for macOS (Apple Silicon and Intel), Windows, and Linux. On macOS, if Chrome or Safari quarantines the download before Apple notarization is configured, drag ``avi.app`` to Applications and run ``xattr -cr /Applications/avi.app``." 2>$null
+                    if ($LASTEXITCODE -ne 0) {
+                      gh release view $tag --repo "${{ github.repository }}" | Out-Null
+                      if ($LASTEXITCODE -ne 0) {
+                        Write-Error "Failed to create or locate GitHub release for $tag"
+                        exit 1
+                      }
+                    }
+                  }
+                  $bundles = Get-ChildItem -Path "desktop/target/release/bundle" -Recurse -File -Include *.exe,*.msi,*.sig,*.zip
+                  if (-not $bundles) {
+                    Write-Error "No Windows bundle installers found under desktop/target/release/bundle"
+                    exit 1
+                  }
+                  gh release upload $tag $bundles.FullName --repo "${{ github.repository }}" --clobber

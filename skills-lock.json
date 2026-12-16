@@ -1,0 +1,26 @@
+{
+    "skills": {
+        "ai-sdk": {
+            "commit": "a3cec8f379e8f74ef80a609957276250027aad11",
+            "computedHash": "33a5d788a981e49991a8be9bf8e3da76846fd6f2bb4c21bb21ac58753ed8baf1",
+            "skillPath": "skills/ai-sdk/SKILL.md",
+            "source": "vercel/ai",
+            "sourceType": "github"
+        },
+        "shadcn": {
+            "commit": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5",
+            "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
+            "skillPath": "skills/shadcn/SKILL.md",
+            "source": "shadcn-ui/ui",
+            "sourceType": "github"
+        },
+        "webapp-testing": {
+            "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+            "computedHash": "48cd9a742a59250edec6db89cf081ef5465f365e2133f6d6c5e29c380b754b7d",
+            "skillPath": "skills/webapp-testing/SKILL.md",
+            "source": "anthropics/skills",
+            "sourceType": "github"
+        }
+    },
+    "version": 2
+}

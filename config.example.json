@@ -1,0 +1,49 @@
+{
+    "activeProviderId": "agy-cli",
+    "activeModelId": null,
+    "activeProjectDir": null,
+    "lastConversationId": null,
+    "executionMode": "auto",
+    "theme": "system",
+    "accentColor": "#0A84FF",
+    "glassOpacity": 0.86,
+    "showDockIcon": false,
+    "launchAtLogin": false,
+    "soundEffects": true,
+    "onboardingCompleted": false,
+    "cursorCompanion": {
+        "enabled": true,
+        "followCursor": true,
+        "allowAutonomousRoaming": true,
+        "preset": "bottom_right",
+        "offsetX": 24,
+        "offsetY": 22,
+        "smoothing": 0.24,
+        "trailEnabled": true,
+        "orbScale": 1.0
+    },
+    "shortcuts": {
+        "toggleCommand": "Alt+Space",
+        "toggleAnnotate": "Alt+Shift+A",
+        "toggleOrb": "Alt+Shift+O",
+        "toggleSpeech": "Alt+Shift+V"
+    },
+    "voice": {
+        "inputEnabled": true,
+        "spokenResponses": false,
+        "language": "en-US",
+        "rate": 1.0,
+        "voiceName": null
+    },
+    "privacy": {
+        "allowScreenContext": true,
+        "allowClipboardContext": true,
+        "allowWindowOrchestration": true,
+        "requireApprovalForActions": true
+    },
+    "updates": {
+        "autoCheck": true,
+        "repository": null,
+        "skippedVersion": null
+    }
+}

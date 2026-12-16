@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.jackablett.avi</string>
+	<key>CFBundleName</key>
+	<string>avi.</string>
+	<key>CFBundleDisplayName</key>
+	<string>avi.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>avi. uses the microphone only when you activate Speech Mode or voice dictation.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>avi. uses speech recognition when you enable Speech Mode or voice dictation.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>avi. captures your screen only when you explicitly attach a screen capture or annotation.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>avi. uses system events only when you trigger window orchestration actions.</string>
+</dict>
+</plist>

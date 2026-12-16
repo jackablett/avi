@@ -1,0 +1,45 @@
+{
+    "name": "avi",
+    "version": "1.0.0",
+    "private": true,
+    "description": "avi. Always within reach. A native desktop AI companion by Jack Ablett.",
+    "author": "Jack Ablett",
+    "license": "MIT",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc --noEmit && vite build",
+        "preview": "vite preview",
+        "tauri": "node -e \"const cli=require('@tauri-apps/cli');process.chdir('desktop');cli.run(process.argv.slice(1),'npm run tauri').catch(e=>{console.error(e.message||e);process.exit(1)})\"",
+        "test": "vitest run",
+        "lint": "tsc --noEmit",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "dependencies": {
+        "@tauri-apps/api": "^2.13.0",
+        "@tauri-apps/plugin-dialog": "^2.7.0",
+        "@tauri-apps/plugin-global-shortcut": "^2.3.2",
+        "clsx": "^2.1.1",
+        "highlight.js": "^11.11.1",
+        "lucide-react": "^1.0.0",
+        "motion": "^12.0.0",
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0",
+        "react-markdown": "^10.1.0",
+        "remark-gfm": "^4.0.1",
+        "tailwind-merge": "^3.7.3"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.1.0",
+        "@tauri-apps/cli": "^2.13.1",
+        "@types/react": "^19.1.0",
+        "@types/react-dom": "^19.1.0",
+        "@vitejs/plugin-react": "^4.4.0",
+        "prettier": "^3.10.3",
+        "tailwindcss": "^4.1.0",
+        "typescript": "^5.8.0",
+        "vite": "^6.3.0",
+        "vitest": "^3.1.0"
+    }
+}
