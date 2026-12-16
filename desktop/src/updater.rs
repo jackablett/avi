@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::AsyncWriteExt;
 
+const DEFAULT_UPDATE_REPOSITORY: &str = "jackablett/avi";
+
 pub fn parse_github_slug(raw: &str) -> Option<String> {
     let trimmed = raw.trim().trim_end_matches('/');
     if trimmed.is_empty() {
@@ -23,7 +25,7 @@ pub fn parse_github_slug(raw: &str) -> Option<String> {
     let clean = stripped.trim_end_matches(".git").trim_matches('/');
     let mut parts = clean.split('/');
     let owner = parts.next()?.trim();
-    let repo = parts.next()?.trim();
+    let repo = parts.next()?.trim().trim_end_matches('.');
     if parts.next().is_some() || owner.is_empty() || repo.is_empty() {
         return None;
     }
@@ -113,7 +115,7 @@ pub fn detect_update_repository(settings: &AppSettings) -> Option<String> {
             }
         }
     }
-    None
+    Some(DEFAULT_UPDATE_REPOSITORY.to_string())
 }
 
 pub fn pick_platform_asset<'a>(
@@ -168,9 +170,11 @@ pub fn pick_platform_asset<'a>(
                 }
             }
             "windows" => {
-                if lower.ends_with(".msi") {
+                if lower.ends_with("-setup.exe") {
+                    score += 55;
+                } else if lower.ends_with(".msi") {
                     score += 50;
-                } else if lower.ends_with("-setup.exe") || lower.ends_with(".exe") {
+                } else if lower.ends_with(".exe") {
                     score += 42;
                 } else if lower.ends_with(".zip") {
                     score += 20;
@@ -410,7 +414,7 @@ pub async fn check_for_updates(
         (
             "update_available".to_string(),
             Some(format!(
-                "avi. v{latest_version} is available (installed v{current_version})."
+                "avi v{latest_version} is available (installed v{current_version})."
             )),
         )
     } else if newer && is_skipped {
@@ -565,14 +569,35 @@ pub async fn install_update(app: &AppHandle, settings: &AppSettings) -> AviResul
     #[cfg(target_os = "windows")]
     {
         let lower = safe_name.to_ascii_lowercase();
-        if lower.ends_with(".msi") {
-            crate::process::std_command("msiexec")
-                .arg("/i")
-                .arg(&dest)
-                .spawn()?;
+        let script_path = dir.join("avi-apply-update.cmd");
+        let dest_str = dest.to_string_lossy();
+        let relaunch_path = std::env::current_exe()
+            .ok()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| "%LOCALAPPDATA%\\avi\\avi.exe".to_string());
+        let install_cmd = if lower.ends_with(".msi") {
+            format!("msiexec /i \"{dest_str}\" /qn /norestart")
         } else {
-            crate::process::std_command(&dest).spawn()?;
-        }
+            format!("\"{dest_str}\" /S")
+        };
+        let script = format!(
+            "@echo off\r\n\
+            timeout /t 2 /nobreak >nul\r\n\
+            {install_cmd}\r\n\
+            timeout /t 1 /nobreak >nul\r\n\
+            if exist \"{relaunch_path}\" (\r\n\
+                start \"\" \"{relaunch_path}\"\r\n\
+            ) else if exist \"%LOCALAPPDATA%\\avi\\avi.exe\" (\r\n\
+                start \"\" \"%LOCALAPPDATA%\\avi\\avi.exe\"\r\n\
+            )\r\n\
+            del /f /q \"%~f0\" >nul 2>&1\r\n"
+        );
+        tokio::fs::write(&script_path, script).await?;
+        crate::process::std_command("cmd.exe")
+            .arg("/D")
+            .arg("/C")
+            .arg(&script_path)
+            .spawn()?;
     }
 
     #[cfg(target_os = "linux")]
@@ -678,7 +703,7 @@ mod tests {
         ];
 
         let win = pick_platform_asset(&assets, "windows", "x86_64");
-        assert_eq!(win.map(|a| a.0), Some("avi_1.1.1_x64_en-US.msi"));
+        assert_eq!(win.map(|a| a.0), Some("avi_1.1.1_x64-setup.exe"));
 
         let mac = pick_platform_asset(&assets, "macos", "aarch64");
         assert_eq!(mac.map(|a| a.0), Some("avi_1.1.1_aarch64.dmg"));

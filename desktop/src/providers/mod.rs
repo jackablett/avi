@@ -230,8 +230,8 @@ pub fn resolve_executable(
 ) -> Option<PathBuf> {
     if let Some(custom) = configured.map(str::trim).filter(|s| !s.is_empty()) {
         let p = PathBuf::from(custom);
-        if p.is_file() {
-            return Some(p);
+        if let Some(found) = resolve_direct_candidate(&p) {
+            return Some(found);
         }
         if let Some(found) = find_in_path(custom, extra_dirs) {
             return Some(found);
@@ -245,6 +245,44 @@ pub fn resolve_executable(
         }
     }
     None
+}
+
+fn resolve_direct_candidate(path: &Path) -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        if path.extension().is_some() {
+            return is_executable_file(path).then(|| path.to_path_buf());
+        }
+        for ext in windows_executable_extensions() {
+            let mut candidate = path.as_os_str().to_os_string();
+            candidate.push(&ext);
+            let candidate_path = PathBuf::from(candidate);
+            if is_executable_file(&candidate_path) {
+                return Some(candidate_path);
+            }
+        }
+        None
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        is_executable_file(path).then(|| path.to_path_buf())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn windows_executable_extensions() -> Vec<String> {
+    let mut exts: Vec<String> = vec![".exe".to_string(), ".cmd".to_string(), ".bat".to_string()];
+    if let Some(pathext) = std::env::var_os("PATHEXT") {
+        for raw in pathext.to_string_lossy().split(';') {
+            let trimmed = raw.trim().to_ascii_lowercase();
+            if matches!(trimmed.as_str(), ".exe" | ".cmd" | ".bat" | ".com")
+                && !exts.iter().any(|existing| existing == &trimmed)
+            {
+                exts.push(trimmed);
+            }
+        }
+    }
+    exts
 }
 
 fn find_in_path(binary: &str, extra_dirs: &[&str]) -> Option<PathBuf> {
@@ -261,9 +299,11 @@ fn find_in_path(binary: &str, extra_dirs: &[&str]) -> Option<PathBuf> {
         search_dirs.push(home.join(".npm-global").join("bin"));
         search_dirs.push(home.join(".pnpm-home"));
         search_dirs.push(home.join(".bun").join("bin"));
+        search_dirs.push(home.join(".antigravity").join("bin"));
         #[cfg(target_os = "windows")]
         {
             search_dirs.push(home.join("scoop").join("shims"));
+            search_dirs.push(home.join(".volta").join("bin"));
         }
     }
 
@@ -277,6 +317,16 @@ fn find_in_path(binary: &str, extra_dirs: &[&str]) -> Option<PathBuf> {
             search_dirs.push(base.join("Programs"));
             search_dirs.push(base.join("Microsoft").join("WinGet").join("Links"));
             search_dirs.push(base.join("pnpm"));
+        }
+        for env_key in ["NVM_SYMLINK", "VOLTA_HOME", "FNM_MULTISHELL_PATH"] {
+            if let Some(val) = std::env::var_os(env_key).filter(|v| !v.is_empty()) {
+                let p = PathBuf::from(val);
+                if env_key == "VOLTA_HOME" {
+                    search_dirs.push(p.join("bin"));
+                } else {
+                    search_dirs.push(p);
+                }
+            }
         }
     }
 
@@ -298,16 +348,33 @@ fn find_in_path(binary: &str, extra_dirs: &[&str]) -> Option<PathBuf> {
         search_dirs.push(PathBuf::from("/home/linuxbrew/.linuxbrew/bin"));
     }
 
+    #[cfg(target_os = "windows")]
+    let win_exts = windows_executable_extensions();
+    #[cfg(target_os = "windows")]
+    let binary_has_ext = Path::new(binary).extension().is_some();
+
     for dir in search_dirs {
-        let candidate = dir.join(binary);
-        if is_executable_file(&candidate) {
-            return Some(candidate);
-        }
         #[cfg(target_os = "windows")]
-        for ext in [".exe", ".cmd", ".bat", ".ps1"] {
-            let with_ext = dir.join(format!("{binary}{ext}"));
-            if is_executable_file(&with_ext) {
-                return Some(with_ext);
+        {
+            if binary_has_ext {
+                let candidate = dir.join(binary);
+                if is_executable_file(&candidate) {
+                    return Some(candidate);
+                }
+            } else {
+                for ext in &win_exts {
+                    let with_ext = dir.join(format!("{binary}{ext}"));
+                    if is_executable_file(&with_ext) {
+                        return Some(with_ext);
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let candidate = dir.join(binary);
+            if is_executable_file(&candidate) {
+                return Some(candidate);
             }
         }
     }
@@ -316,7 +383,33 @@ fn find_in_path(binary: &str, extra_dirs: &[&str]) -> Option<PathBuf> {
 }
 
 fn is_executable_file(path: &Path) -> bool {
-    path.is_file()
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path) {
+            return meta.permissions().mode() & 0o111 != 0;
+        }
+        false
+    }
+    #[cfg(windows)]
+    {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|ext| {
+                matches!(
+                    ext.to_ascii_lowercase().as_str(),
+                    "exe" | "cmd" | "bat" | "com"
+                )
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        true
+    }
 }
 
 pub fn compose_prompt_with_text_attachments(

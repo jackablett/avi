@@ -42,19 +42,25 @@ impl AgyConnector {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         Self::apply_env(&mut cmd, config);
-        let output = timeout(Duration::from_secs(5), cmd.output())
+        let output = timeout(Duration::from_secs(8), cmd.output())
             .await
             .ok()?
             .ok()?;
         if !output.status.success() {
             return None;
         }
-        let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if text.is_empty() {
-            None
+        let stdout = crate::process::decode_utf8_output(&output.stdout);
+        let stderr = crate::process::decode_utf8_output(&output.stderr);
+        let combined = if !stdout.trim().is_empty() {
+            stdout
         } else {
-            Some(text)
-        }
+            stderr
+        };
+        combined
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(str::to_string)
     }
 
     async fn acp_handshake(
@@ -634,6 +640,25 @@ impl AiConnector for AgyConnector {
         };
 
         let version = Self::read_version(&binary, config).await;
+        let resolved_path = Some(binary.to_string_lossy().to_string());
+        if !config.use_acp {
+            return Ok(ProviderHealth {
+                level: if version.is_some() {
+                    HealthLevel::Ready
+                } else {
+                    HealthLevel::Unavailable
+                },
+                message: if version.is_some() {
+                    "AGY CLI ready".to_string()
+                } else {
+                    "AGY CLI executable failed to respond".to_string()
+                },
+                version,
+                resolved_path,
+                auth_methods: Vec::new(),
+            });
+        }
+
         let cwd = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
 
         match Self::acp_handshake(&binary, config, &cwd, Vec::new()).await {
@@ -661,7 +686,7 @@ impl AiConnector for AgyConnector {
                         level: HealthLevel::AuthRequired,
                         message: msg,
                         version,
-                        resolved_path: Some(binary.to_string_lossy().to_string()),
+                        resolved_path,
                         auth_methods,
                     });
                 }
@@ -676,17 +701,44 @@ impl AiConnector for AgyConnector {
                     level: HealthLevel::Ready,
                     message: format!("AGY ACP ready{tier}"),
                     version,
-                    resolved_path: Some(binary.to_string_lossy().to_string()),
+                    resolved_path,
                     auth_methods,
                 })
             }
-            Err(e) => Ok(ProviderHealth {
-                level: HealthLevel::Unavailable,
-                message: e.to_string(),
-                version,
-                resolved_path: Some(binary.to_string_lossy().to_string()),
-                auth_methods: Vec::new(),
-            }),
+            Err(e) => {
+                let err_text = e.to_string();
+                let lower = err_text.to_ascii_lowercase();
+                if lower.contains("auth")
+                    || lower.contains("login")
+                    || lower.contains("sign in")
+                    || lower.contains("unauthorized")
+                    || lower.contains("401")
+                {
+                    return Ok(ProviderHealth {
+                        level: HealthLevel::AuthRequired,
+                        message: err_text,
+                        version,
+                        resolved_path,
+                        auth_methods: Vec::new(),
+                    });
+                }
+                if version.is_some() {
+                    return Ok(ProviderHealth {
+                        level: HealthLevel::Ready,
+                        message: "AGY CLI ready".to_string(),
+                        version,
+                        resolved_path,
+                        auth_methods: Vec::new(),
+                    });
+                }
+                Ok(ProviderHealth {
+                    level: HealthLevel::Unavailable,
+                    message: err_text,
+                    version,
+                    resolved_path,
+                    auth_methods: Vec::new(),
+                })
+            }
         }
     }
 
@@ -737,7 +789,7 @@ impl AiConnector for AgyConnector {
         let output = timeout(Duration::from_secs(12), cmd.output())
             .await
             .map_err(|_| AviError::Provider("Timed out running agy models".to_string()))??;
-        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stdout = crate::process::decode_utf8_output(&output.stdout);
         let models: Vec<ModelInfo> = stdout
             .lines()
             .filter_map(|line| {

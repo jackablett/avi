@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUp, CornerDownLeft, Maximize2, X } from 'lucide-react';
 import { aviApi } from '@/api/client';
-import type { ChatMessage, QuickChatAnchorSide, QuickChatPlacement } from '@/api/types';
+import type {
+    ChatMessage,
+    OrbSnapshot,
+    QuickChatAnchorSide,
+    QuickChatPlacement,
+} from '@/api/types';
 import { useAviSettings } from '@/hooks/use-avi-settings';
 import { useCommandStream } from '@/hooks/use-command-stream';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,9 +52,14 @@ export const QuickChatWindow = () => {
     const [, setMessages] = useState<ChatMessage[]>([]);
     const [errorBanner, setErrorBanner] = useState<string | null>(null);
     const [statusNote, setStatusNote] = useState<string | null>(null);
+    const [orbVelocity, setOrbVelocity] = useState<{ vx: number; vy: number }>({ vx: 0, vy: 0 });
+    const [orbHovered, setOrbHovered] = useState(false);
     const inputRef = useRef<HTMLInputElement | null>(null);
+    const orbSlotRef = useRef<HTMLDivElement | null>(null);
     const focusTimerRef = useRef<number | null>(null);
     const openedAtRef = useRef<number>(Date.now());
+    const lastPointerRef = useRef<{ x: number; y: number; at: number } | null>(null);
+    const velocityDecayRef = useRef<number | null>(null);
 
     useTheme(settings?.theme, true, settings?.accentColor);
 
@@ -101,6 +111,46 @@ export const QuickChatWindow = () => {
         const unlistenClosed = subscribeTauriEvent('avi://quick-chat-closed', () => {
             setVisible(false);
         });
+        const scheduleVelocityDecay = () => {
+            if (velocityDecayRef.current !== null) {
+                window.clearTimeout(velocityDecayRef.current);
+            }
+            velocityDecayRef.current = window.setTimeout(() => {
+                velocityDecayRef.current = null;
+                setOrbVelocity({ vx: 0, vy: 0 });
+            }, 160);
+        };
+        const unlistenOrb = subscribeTauriEvent<OrbSnapshot>('avi://orb', (ev) => {
+            const now = performance.now();
+            const prev = lastPointerRef.current;
+            if (prev) {
+                const dt = Math.max(0.016, (now - prev.at) / 1000);
+                setOrbVelocity({
+                    vx: (ev.payload.cursorX - prev.x) / dt,
+                    vy: (ev.payload.cursorY - prev.y) / dt,
+                });
+                scheduleVelocityDecay();
+            }
+            lastPointerRef.current = { x: ev.payload.cursorX, y: ev.payload.cursorY, at: now };
+        });
+        const onPointerMove = (ev: PointerEvent) => {
+            const rect = orbSlotRef.current?.getBoundingClientRect();
+            if (rect) {
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const dx = ev.clientX - cx;
+                const dy = ev.clientY - cy;
+                setOrbHovered(Math.hypot(dx, dy) < 20);
+                setOrbVelocity({
+                    vx: Math.max(-600, Math.min(600, dx * 4.5)),
+                    vy: Math.max(-600, Math.min(600, dy * 4.5)),
+                });
+                scheduleVelocityDecay();
+            }
+        };
+        const onPointerLeave = () => {
+            setOrbHovered(false);
+        };
         const onBlur = () => {
             if (Date.now() - openedAtRef.current < 180) return;
             dismiss();
@@ -111,12 +161,21 @@ export const QuickChatWindow = () => {
                 dismiss();
             }
         };
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerleave', onPointerLeave);
         window.addEventListener('blur', onBlur);
         window.addEventListener('keydown', onKeyDown, true);
         return () => {
             clearFocusTimer();
+            if (velocityDecayRef.current !== null) {
+                window.clearTimeout(velocityDecayRef.current);
+                velocityDecayRef.current = null;
+            }
             unlistenOpened();
             unlistenClosed();
+            unlistenOrb();
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerleave', onPointerLeave);
             window.removeEventListener('blur', onBlur);
             window.removeEventListener('keydown', onKeyDown, true);
         };
@@ -200,14 +259,22 @@ export const QuickChatWindow = () => {
                         />
 
                         <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                                <AviOrb
-                                    state={orbState}
-                                    size={14}
-                                    accentColor={settings?.accentColor}
-                                />
-                                <span className="text-[11.5px] font-semibold tracking-tight text-[var(--avi-text)]">
-                                    {activeTaskId ? 'Steer avi.' : 'Ask avi.'}
+                            <div className="flex items-center gap-2 min-w-0">
+                                <div
+                                    ref={orbSlotRef}
+                                    className="flex items-center justify-center shrink-0"
+                                >
+                                    <AviOrb
+                                        state={orbState}
+                                        size={18}
+                                        accentColor={settings?.accentColor}
+                                        vx={orbVelocity.vx}
+                                        vy={orbVelocity.vy}
+                                        hovered={orbHovered}
+                                    />
+                                </div>
+                                <span className="text-[12.5px] font-semibold tracking-tight text-[var(--avi-text)]">
+                                    {activeTaskId ? 'Steer avi.' : 'avi.'}
                                 </span>
                                 {activeTaskId && (
                                     <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--avi-accent-soft)] text-[var(--avi-accent)] font-medium">
@@ -235,7 +302,7 @@ export const QuickChatWindow = () => {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 rounded-[10px] border border-[var(--avi-border)] bg-[var(--avi-surface-muted)] px-2.5 h-9 focus-within:border-[var(--avi-accent)] transition-colors">
+                        <div className="flex items-center gap-1.5 rounded-[11px] border border-[var(--avi-border)] bg-[var(--avi-surface-elevated)] px-2.5 h-9 focus-within:border-[var(--avi-accent)] transition-colors">
                             <input
                                 ref={inputRef}
                                 type="text"
@@ -245,7 +312,7 @@ export const QuickChatWindow = () => {
                                 placeholder={
                                     activeTaskId
                                         ? 'Steer the running task...'
-                                        : 'Ask anything or run a task...'
+                                        : 'Ask avi. anything...'
                                 }
                                 className="flex-1 min-w-0 bg-transparent text-[12.5px] text-[var(--avi-text)] placeholder:text-[var(--avi-text-muted)] outline-none"
                             />
@@ -255,10 +322,10 @@ export const QuickChatWindow = () => {
                                 onClick={() => void handleSubmit()}
                                 aria-label="Submit quick chat"
                                 className={cn(
-                                    'w-6 h-6 rounded-[7px] flex items-center justify-center transition-all shrink-0',
+                                    'w-6 h-6 rounded-full flex items-center justify-center transition-all shrink-0',
                                     prompt.trim() && !submitting
                                         ? 'bg-[var(--avi-accent)] text-white cursor-pointer hover:brightness-110'
-                                        : 'bg-[var(--avi-surface-solid)] text-[var(--avi-text-muted)] opacity-60 cursor-not-allowed'
+                                        : 'bg-[var(--avi-surface-muted)] text-[var(--avi-text-muted)] opacity-60 cursor-not-allowed'
                                 )}
                             >
                                 <ArrowUp className="w-3.5 h-3.5" />

@@ -15,9 +15,27 @@ fn spawn_semaphore() -> Arc<Semaphore> {
     )
 }
 
+#[cfg(windows)]
+fn is_windows_batch_script(program: &OsStr) -> bool {
+    std::path::Path::new(program)
+        .extension()
+        .and_then(OsStr::to_str)
+        .map(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"))
+        .unwrap_or(false)
+}
+
 pub fn std_command<S: AsRef<OsStr>>(program: S) -> std::process::Command {
-    #[allow(unused_mut)]
-    let mut cmd = std::process::Command::new(program);
+    let program_ref = program.as_ref();
+    #[cfg(windows)]
+    let mut cmd = if is_windows_batch_script(program_ref) {
+        let mut wrapped = std::process::Command::new("cmd.exe");
+        wrapped.arg("/D").arg("/C").arg(program_ref);
+        wrapped
+    } else {
+        std::process::Command::new(program_ref)
+    };
+    #[cfg(not(windows))]
+    let cmd = std::process::Command::new(program_ref);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -31,7 +49,17 @@ pub fn std_command<S: AsRef<OsStr>>(program: S) -> std::process::Command {
 }
 
 pub fn tokio_command<S: AsRef<OsStr>>(program: S) -> tokio::process::Command {
-    let mut cmd = tokio::process::Command::new(program);
+    let program_ref = program.as_ref();
+    #[cfg(windows)]
+    let mut cmd = if is_windows_batch_script(program_ref) {
+        let mut wrapped = tokio::process::Command::new("cmd.exe");
+        wrapped.arg("/D").arg("/C").arg(program_ref);
+        wrapped
+    } else {
+        tokio::process::Command::new(program_ref)
+    };
+    #[cfg(not(windows))]
+    let mut cmd = tokio::process::Command::new(program_ref);
     cmd.kill_on_drop(true);
     #[cfg(windows)]
     {

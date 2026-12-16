@@ -1,4 +1,4 @@
-# Fix avi Tauri State, AI Engine Timeout & Windows Performance Engineering Standards
+# Fix avi CLI engine issues and silent Windows self-updates Engineering Standards
 
 ## Next.js App Router SSR & Layered Services (architecture)
 
