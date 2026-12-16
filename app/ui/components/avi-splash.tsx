@@ -32,11 +32,11 @@ export const AviSplash = ({
         transition={{ duration: 0.18 }}
         className={`w-full h-full flex flex-col items-center justify-center px-6 select-none ${
             overlay
-                ? 'fixed inset-0 z-50 bg-[var(--avi-content-bg)] backdrop-blur-xl'
+                ? 'fixed inset-0 z-50 bg-[var(--avi-content-bg)]'
                 : 'w-screen h-screen bg-[var(--avi-content-bg)]'
         }`}
     >
-        <div className="flex flex-col items-center text-center gap-4 max-w-xs w-full">
+        <div className="flex flex-col items-center text-center gap-4 max-w-xs w-full pointer-events-none">
             <AviOrb state={state} size={56} accentColor={accentColor ?? readCachedAccent()} />
 
             <div className="space-y-1">
@@ -67,7 +67,7 @@ export const AviSplash = ({
             </div>
 
             {(onRetry || onSkip) && (
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-1 pointer-events-auto">
                     {onRetry && (
                         <button
                             type="button"

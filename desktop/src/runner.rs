@@ -294,18 +294,21 @@ pub async fn execute_prompt_task(
     let history = state.storage.get_messages(&conversation_id)?;
     let mut mcp_servers = state.storage.list_mcp_servers()?;
     if settings.privacy.allow_window_orchestration {
-        mcp_servers.push(crate::models::McpServerConfig {
-            id: "avi-desktop".to_string(),
-            name: "avi-desktop".to_string(),
-            transport: crate::models::McpTransport::Http,
-            command: None,
-            args: Vec::new(),
-            url: Some(state.desktop_mcp_url.clone()),
-            env_vars: HashMap::new(),
-            enabled: true,
-            tools: Vec::new(),
-            updated_at: Utc::now().to_rfc3339(),
-        });
+        let mcp_url = state.desktop_mcp_url.lock().ok().and_then(|g| g.clone());
+        if let Some(url) = mcp_url {
+            mcp_servers.push(crate::models::McpServerConfig {
+                id: "avi-desktop".to_string(),
+                name: "avi-desktop".to_string(),
+                transport: crate::models::McpTransport::Http,
+                command: None,
+                args: Vec::new(),
+                url: Some(url),
+                env_vars: HashMap::new(),
+                enabled: true,
+                tools: Vec::new(),
+                updated_at: Utc::now().to_rfc3339(),
+            });
+        }
     }
 
     let task_id = Uuid::new_v4().to_string();

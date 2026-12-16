@@ -38,7 +38,7 @@
     --avi-toolbar-bg: transparent;
     --avi-surface: #ffffff;
     --avi-surface-solid: #ffffff;
-    --avi-popover-bg: rgba(255, 255, 255, 0.78);
+    --avi-popover-bg: rgba(255, 255, 255, 0.96);
     --avi-surface-elevated: #f6f6f8;
     --avi-surface-hover: rgba(17, 17, 20, 0.05);
     --avi-border: rgba(17, 17, 20, 0.09);
@@ -57,7 +57,7 @@
     --avi-code-bg: #f4f4f6;
     --avi-elevation: 0 1px 2px rgba(0, 0, 0, 0.04);
     --avi-shadow: 0 10px 28px -8px rgba(17, 17, 20, 0.16), 0 0 0 1px rgba(17, 17, 20, 0.08);
-    --avi-card-bg: rgba(255, 255, 255, 0.88);
+    --avi-card-bg: rgba(255, 255, 255, 0.96);
     --avi-card-border: rgba(0, 0, 0, 0.09);
     --avi-card-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
@@ -69,7 +69,7 @@
     --avi-toolbar-bg: transparent;
     --avi-surface: #18181c;
     --avi-surface-solid: #18181c;
-    --avi-popover-bg: rgba(24, 24, 28, 0.72);
+    --avi-popover-bg: rgba(10, 10, 10, 0.94);
     --avi-surface-elevated: rgba(255, 255, 255, 0.04);
     --avi-surface-hover: rgba(255, 255, 255, 0.07);
     --avi-border: rgba(255, 255, 255, 0.09);
@@ -88,7 +88,7 @@
     --avi-code-bg: rgba(255, 255, 255, 0.045);
     --avi-elevation: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
     --avi-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
-    --avi-card-bg: rgba(30, 30, 34, 0.86);
+    --avi-card-bg: rgba(10, 10, 10, 0.94);
     --avi-card-border: rgba(255, 255, 255, 0.13);
     --avi-card-shadow:
         0 22px 48px -12px rgba(0, 0, 0, 0.56), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
@@ -131,22 +131,14 @@ html.opaque-window #root {
 
 .avi-popover {
     background: var(--avi-popover-bg);
-    backdrop-filter: blur(14px) saturate(145%);
-    -webkit-backdrop-filter: blur(14px) saturate(145%);
     border: 1px solid var(--avi-card-border);
     box-shadow: var(--avi-card-shadow);
-    will-change: transform, opacity;
-    transform: translateZ(0);
 }
 
 .avi-card {
     background: var(--avi-card-bg);
-    backdrop-filter: blur(14px) saturate(145%);
-    -webkit-backdrop-filter: blur(14px) saturate(145%);
     border: 1px solid var(--avi-card-border);
     box-shadow: var(--avi-card-shadow);
-    will-change: transform, opacity;
-    transform: translateZ(0);
 }
 
 input,

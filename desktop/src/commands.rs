@@ -30,7 +30,7 @@ pub struct AppState {
     pub speech_mode: Arc<AtomicBool>,
     pub speech_menu_item: Mutex<Option<CheckMenuItem<Wry>>>,
     pub voice_recorder: Arc<crate::voice::VoiceRecorderState>,
-    pub desktop_mcp_url: String,
+    pub desktop_mcp_url: Arc<Mutex<Option<String>>>,
     pub pending_update: Mutex<Option<crate::models::AppUpdateInfo>>,
 }
 
@@ -130,13 +130,20 @@ pub async fn install_app_update(app: AppHandle, state: State<'_, AppState>) -> A
 
 #[tauri::command]
 pub async fn list_providers(state: State<'_, AppState>) -> AviResult<Vec<ProviderView>> {
-    let configs = state.storage.list_providers()?;
+    let storage = Arc::clone(&state.storage);
+    let configs = tauri::async_runtime::spawn_blocking(move || storage.list_providers())
+        .await
+        .map_err(|e| AviError::Message(format!("Task join error: {e}")))??;
     let futures = configs.into_iter().map(|cfg| {
         let registry = Arc::clone(&state.registry);
         async move {
             let connector = registry.connector_for(cfg.kind);
             let capabilities = connector.capabilities(&cfg);
-            let has_secret = SecretStore::has_secret(&format!("provider:{}", cfg.id));
+            let secret_key = format!("provider:{}", cfg.id);
+            let has_secret =
+                tauri::async_runtime::spawn_blocking(move || SecretStore::has_secret(&secret_key))
+                    .await
+                    .unwrap_or(false);
             let status = if !cfg.enabled {
                 ProviderHealth {
                     level: crate::models::HealthLevel::Disabled,
@@ -295,16 +302,22 @@ pub async fn discover_provider_models(
 }
 
 #[tauri::command]
-pub fn list_conversations(state: State<'_, AppState>) -> AviResult<Vec<ConversationSummary>> {
-    state.storage.list_conversations(100)
+pub async fn list_conversations(state: State<'_, AppState>) -> AviResult<Vec<ConversationSummary>> {
+    let storage = Arc::clone(&state.storage);
+    tauri::async_runtime::spawn_blocking(move || storage.list_conversations(100))
+        .await
+        .map_err(|e| AviError::Message(format!("Task join error: {e}")))?
 }
 
 #[tauri::command]
-pub fn search_conversations(
+pub async fn search_conversations(
     state: State<'_, AppState>,
     query: String,
 ) -> AviResult<Vec<ConversationSummary>> {
-    state.storage.search_conversations(&query, 100)
+    let storage = Arc::clone(&state.storage);
+    tauri::async_runtime::spawn_blocking(move || storage.search_conversations(&query, 100))
+        .await
+        .map_err(|e| AviError::Message(format!("Task join error: {e}")))?
 }
 
 #[tauri::command]
@@ -322,11 +335,14 @@ pub fn rename_conversation(
 }
 
 #[tauri::command]
-pub fn get_conversation_messages(
+pub async fn get_conversation_messages(
     state: State<'_, AppState>,
     conversation_id: String,
 ) -> AviResult<Vec<ChatMessage>> {
-    state.storage.get_messages(&conversation_id)
+    let storage = Arc::clone(&state.storage);
+    tauri::async_runtime::spawn_blocking(move || storage.get_messages(&conversation_id))
+        .await
+        .map_err(|e| AviError::Message(format!("Task join error: {e}")))?
 }
 
 #[tauri::command]

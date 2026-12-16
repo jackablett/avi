@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { subscribeTauriEvent } from '@/shared/tauri-events';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, X } from 'lucide-react';
+import { ArrowDown, RefreshCw, X } from 'lucide-react';
 import { aviApi } from '@/api/client';
 import { isMacPlatform } from '@/shared/shortcuts';
 import type { AttachmentInput, ChatMessage, ConversationSummary, ProviderView } from '@/api/types';
-import { AviSplash } from '@/ui/components/avi-splash';
 import { CommandDialogs } from '@/ui/command/command-dialogs';
 import { CommandHeader } from '@/ui/command/command-header';
 import { ComposerBar } from '@/ui/command/composer-bar';
@@ -38,9 +37,7 @@ const writeSavedDraft = (value: string): void => {
     } catch {}
 };
 
-const BOOT_TIMEOUT_MS = 4000;
-const BOOT_ACTIONS_DELAY_MS = 2500;
-const REFRESH_IPC_TIMEOUT_MS = 3500;
+const PROVIDER_DISCOVERY_TIMEOUT_MS = 15000;
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
     new Promise<T>((resolve, reject) => {
@@ -62,7 +59,6 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promis
 export const CommandWindow = () => {
     const {
         settings,
-        settingsLoaded,
         settingsError,
         setSettings,
         refreshSettings,
@@ -86,8 +82,8 @@ export const CommandWindow = () => {
     const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
     const [showVoiceMenu, setShowVoiceMenu] = useState(false);
     const [speechMode, setSpeechMode] = useState(false);
-    const [bootStage, setBootStage] = useState<string | null>('Connecting AI engines');
-    const [showBootActions, setShowBootActions] = useState(false);
+    const [connectingEngines, setConnectingEngines] = useState(true);
+    const [engineConnectError, setEngineConnectError] = useState<string | null>(null);
 
     const [errorBanner, setErrorBanner] = useState<string | null>(null);
     const [discoveringModels, setDiscoveringModels] = useState(false);
@@ -151,52 +147,39 @@ export const CommandWindow = () => {
 
     useTheme(settings?.theme, false, settings?.accentColor);
 
-    const refreshAll = useCallback(async () => {
+    const refreshProviders = useCallback(async () => {
+        setConnectingEngines(true);
+        setEngineConnectError(null);
         try {
-            const [p, c, sm] = await withTimeout(
-                Promise.all([
-                    aviApi.listProviders(),
-                    searchQueryRef.current.trim()
-                        ? aviApi.searchConversations(searchQueryRef.current.trim())
-                        : aviApi.listConversations(),
-                    aviApi.getSpeechMode(),
-                ]),
-                REFRESH_IPC_TIMEOUT_MS,
+            const p = await withTimeout(
+                aviApi.listProviders(),
+                PROVIDER_DISCOVERY_TIMEOUT_MS,
                 'Connecting AI engines'
             );
             setProviders(p);
-            setConversations(c);
-            setSpeechMode(sm);
         } catch (err) {
-            setErrorBanner(err instanceof Error ? err.message : String(err));
+            setEngineConnectError(err instanceof Error ? err.message : String(err));
         } finally {
-            setBootStage(null);
+            setConnectingEngines(false);
         }
     }, []);
+
+    const refreshAll = useCallback(async () => {
+        void refreshProviders();
+        void loadConversationsList().catch((err) => {
+            setErrorBanner(err instanceof Error ? err.message : String(err));
+        });
+        void aviApi
+            .getSpeechMode()
+            .then(setSpeechMode)
+            .catch(() => {});
+    }, [loadConversationsList, refreshProviders]);
 
     useEffect(() => {
         if (settingsError) {
             setErrorBanner(settingsError);
         }
     }, [settingsError]);
-
-    useEffect(() => {
-        if (bootStage === null) {
-            setShowBootActions(false);
-            return;
-        }
-        const actionsTimer = window.setTimeout(() => {
-            setShowBootActions(true);
-        }, BOOT_ACTIONS_DELAY_MS);
-        const hardTimeout = window.setTimeout(() => {
-            setBootStage(null);
-            setErrorBanner('Startup took longer than expected. Workspace loaded in fallback mode.');
-        }, BOOT_TIMEOUT_MS);
-        return () => {
-            window.clearTimeout(actionsTimer);
-            window.clearTimeout(hardTimeout);
-        };
-    }, [bootStage]);
 
     useEffect(() => {
         if (availableUpdate?.updateAvailable) {
@@ -261,7 +244,7 @@ export const CommandWindow = () => {
     }, [prompt]);
 
     useEffect(() => {
-        if (restoredLastChatRef.current || bootStage !== null || !settings) return;
+        if (restoredLastChatRef.current || !settings) return;
         restoredLastChatRef.current = true;
         const targetId = settings.lastConversationId;
         if (!targetId) return;
@@ -272,7 +255,7 @@ export const CommandWindow = () => {
         void aviApi.getConversationMessages(targetId).then((loaded) => {
             setMessages(loaded);
         });
-    }, [bootStage, conversations, settings]);
+    }, [conversations, settings]);
 
     useEffect(() => {
         const rafId = window.requestAnimationFrame(() => {
@@ -612,41 +595,50 @@ export const CommandWindow = () => {
         },
     ];
 
-    const showSplash = (!settings && !settingsLoaded) || bootStage !== null;
+    const handleRetryEngines = useCallback(() => {
+        void refreshSettings();
+        void refreshProviders();
+    }, [refreshProviders, refreshSettings]);
+
+    const handleFocusInput = useCallback(() => {
+        inputRef.current?.focus();
+    }, []);
+
+    const handleToggleHistory = useCallback(() => {
+        setShowHistory((h) => !h);
+    }, []);
+
+    const handleToggleVoiceMenu = useCallback(() => {
+        setShowVoiceMenu((v) => !v);
+    }, []);
+
+    const handleCloseVoiceMenu = useCallback(() => {
+        setShowVoiceMenu(false);
+    }, []);
+
+    const handleOpenUpdate = useCallback(() => {
+        setUpdateDialogOpen(true);
+    }, []);
+
+    const handleResolvePermission = useCallback(
+        (reqId: string, optId: string) => {
+            void aviApi.resolvePermission(reqId, optId);
+            setPendingPermission(null);
+        },
+        [setPendingPermission]
+    );
+
+    const handleRetryLast = useCallback(() => {
+        const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+        if (lastUser) void handleSubmitText(lastUser.content);
+    }, [handleSubmitText, messages]);
 
     return (
         <div className="w-screen h-screen flex flex-col bg-transparent text-[var(--avi-text)] overflow-hidden relative">
-            <AnimatePresence>
-                {showSplash && (
-                    <AviSplash
-                        overlay
-                        state={discoveringModels ? 'executing' : 'thinking'}
-                        status={bootStage ?? 'Loading workspace'}
-                        accentColor={settings?.accentColor}
-                        onRetry={
-                            showBootActions
-                                ? () => {
-                                      setBootStage('Retrying connection');
-                                      void refreshSettings();
-                                      void refreshAll();
-                                  }
-                                : undefined
-                        }
-                        onSkip={
-                            showBootActions
-                                ? () => {
-                                      setBootStage(null);
-                                  }
-                                : undefined
-                        }
-                    />
-                )}
-            </AnimatePresence>
-
             <CommandHeader
                 isMac={isMac}
                 showHistory={showHistory}
-                discoveringModels={discoveringModels}
+                discoveringModels={discoveringModels || connectingEngines}
                 orbState={orbState}
                 settings={settings}
                 activeProvider={activeProvider}
@@ -654,10 +646,10 @@ export const CommandWindow = () => {
                 speechMode={speechMode}
                 voiceListening={voice.listening}
                 availableUpdate={availableUpdate}
-                onOpenUpdate={() => setUpdateDialogOpen(true)}
-                onToggleHistory={() => setShowHistory((h) => !h)}
-                onToggleVoiceMenu={() => setShowVoiceMenu((v) => !v)}
-                onCloseVoiceMenu={() => setShowVoiceMenu(false)}
+                onOpenUpdate={handleOpenUpdate}
+                onToggleHistory={handleToggleHistory}
+                onToggleVoiceMenu={handleToggleVoiceMenu}
+                onCloseVoiceMenu={handleCloseVoiceMenu}
                 onToggleSpokenReplies={(next) => {
                     if (!settings) return;
                     void updateSettings({
@@ -715,12 +707,12 @@ export const CommandWindow = () => {
                             <div className="max-w-[700px] mx-auto w-full flex flex-col gap-6 min-h-full">
                                 {messages.length === 0 && !activeTaskId && (
                                     <EmptyStage
-                                        discoveringModels={discoveringModels}
+                                        discoveringModels={discoveringModels || connectingEngines}
                                         settings={settings}
                                         activeProvider={activeProvider}
                                         workspaceLabel={workspaceLabel}
                                         starterChips={starterChips}
-                                        onFocusInput={() => inputRef.current?.focus()}
+                                        onFocusInput={handleFocusInput}
                                     />
                                 )}
 
@@ -733,17 +725,38 @@ export const CommandWindow = () => {
                                     streamUsage={streamUsage}
                                     pendingPermission={pendingPermission}
                                     accentColor={settings?.accentColor}
-                                    onResolvePermission={(reqId, optId) => {
-                                        void aviApi.resolvePermission(reqId, optId);
-                                        setPendingPermission(null);
-                                    }}
-                                    onRetryLast={() => {
-                                        const lastUser = [...messages]
-                                            .reverse()
-                                            .find((m) => m.role === 'user');
-                                        if (lastUser) void handleSubmitText(lastUser.content);
-                                    }}
+                                    onResolvePermission={handleResolvePermission}
+                                    onRetryLast={handleRetryLast}
                                 />
+
+                                {(connectingEngines || engineConnectError) && (
+                                    <div className="rounded-[10px] px-3.5 py-2 text-xs bg-[var(--avi-surface-elevated)] border border-[var(--avi-border)] text-[var(--avi-text-secondary)] flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span
+                                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                                    engineConnectError
+                                                        ? 'bg-[var(--avi-warning)]'
+                                                        : 'bg-[var(--avi-accent)] animate-pulse'
+                                                }`}
+                                            />
+                                            <span className="truncate">
+                                                {engineConnectError
+                                                    ? engineConnectError
+                                                    : 'Connecting AI engines in background...'}
+                                            </span>
+                                        </div>
+                                        {engineConnectError && (
+                                            <button
+                                                type="button"
+                                                onClick={handleRetryEngines}
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium bg-[var(--avi-surface)] border border-[var(--avi-border)] text-[var(--avi-text)] hover:brightness-110 cursor-pointer shrink-0"
+                                            >
+                                                <RefreshCw className="w-3 h-3" />
+                                                <span>Retry</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
 
                                 {errorBanner && (
                                     <div className="rounded-[10px] px-3.5 py-2.5 text-xs bg-[var(--avi-surface-elevated)] border border-[var(--avi-border)] text-[var(--avi-text)] flex items-center justify-between gap-2">

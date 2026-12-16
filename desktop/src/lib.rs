@@ -67,6 +67,36 @@ pub fn run() {
             let orchestrator = Arc::new(Orchestrator::new(settings.clone()));
             let registry = Arc::new(ConnectorRegistry::new());
             let permission_broker = Arc::new(PermissionBroker::new());
+            let speech_mode = Arc::new(AtomicBool::new(false));
+            let desktop_mcp_url = Arc::new(Mutex::new(None));
+
+            app.manage(AppState {
+                storage,
+                registry,
+                orchestrator: Arc::clone(&orchestrator),
+                permission_broker,
+                active_tasks: Arc::new(Mutex::new(HashMap::new())),
+                speech_mode: Arc::clone(&speech_mode),
+                speech_menu_item: Mutex::new(None),
+                voice_recorder: Arc::new(voice::VoiceRecorderState::new()),
+                desktop_mcp_url: Arc::clone(&desktop_mcp_url),
+                pending_update: Mutex::new(None),
+            });
+
+            let app_for_mcp = app.handle().clone();
+            let mcp_url_slot = Arc::clone(&desktop_mcp_url);
+            tauri::async_runtime::spawn(async move {
+                match desktop_mcp::start_loopback_mcp_server(app_for_mcp).await {
+                    Ok(url) => {
+                        if let Ok(mut guard) = mcp_url_slot.lock() {
+                            *guard = Some(url);
+                        }
+                    }
+                    Err(err) => {
+                        tracing::warn!("Loopback MCP server failed to start: {err}");
+                    }
+                }
+            });
 
             let show_dock = settings.show_dock_icon;
             let initial_theme = settings.theme;
@@ -141,10 +171,6 @@ pub fn run() {
                 });
             }
 
-            let speech_mode = Arc::new(AtomicBool::new(false));
-            let desktop_mcp_url = tauri::async_runtime::block_on(
-                desktop_mcp::start_loopback_mcp_server(app.handle().clone()),
-            )?;
             let open_item = MenuItem::with_id(app, "open", "Open avi.", true, None::<&str>)?;
             let speech_item = CheckMenuItem::with_id(
                 app,
@@ -188,18 +214,11 @@ pub fn run() {
                 ],
             )?;
 
-            app.manage(AppState {
-                storage,
-                registry,
-                orchestrator: Arc::clone(&orchestrator),
-                permission_broker,
-                active_tasks: Arc::new(Mutex::new(HashMap::new())),
-                speech_mode: Arc::clone(&speech_mode),
-                speech_menu_item: Mutex::new(Some(speech_item.clone())),
-                voice_recorder: Arc::new(voice::VoiceRecorderState::new()),
-                desktop_mcp_url,
-                pending_update: Mutex::new(None),
-            });
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(mut guard) = state.speech_menu_item.lock() {
+                    *guard = Some(speech_item.clone());
+                }
+            }
 
             let _ = commands::register_shortcuts(app.handle(), &settings);
             orchestrator.start_loop(app.handle().clone());
