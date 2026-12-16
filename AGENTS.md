@@ -1,4 +1,4 @@
-# Upgrade avi README Screenshots with Live Annotation & Drawing Mode Engineering Standards
+# Hyper-Realistic macOS README Screenshots for avi Engineering Standards
 
 ## Next.js App Router SSR & Layered Services (architecture)
 
