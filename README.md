@@ -18,11 +18,21 @@ Created by **Jack Ablett**.
 
 ## Preview
 
+### Annotation & Drawing Mode
+
+Sketch freehand notes, highlight regions, point with arrows, drop spotlight rings, and pair live screen annotations with interactive Generative UI cards, then send the annotated frame straight to `avi.` in one click.
+
+![avi. live annotation and drawing mode with freehand ink, highlight box, arrow pointer, spotlight ring, text callout, and active drawing toolbar](docs/screenshots/annotation-mode.png)
+
 ### Command Bar & Chat
+
+Summon `avi.` from anywhere with a global shortcut to inspect files, run local AI engines, and stream syntax-highlighted answers with workspace context.
 
 ![avi. main chat and command bar in dark mode](docs/screenshots/main-chat.png)
 
 ### Settings & Appearance
+
+Customize theme matching, accent color, default workspace, cursor companion behavior, AI engines, and built-in auto-updates.
 
 ![avi. settings window showing theme, accent color, workspace, and update controls](docs/screenshots/settings.png)
 
